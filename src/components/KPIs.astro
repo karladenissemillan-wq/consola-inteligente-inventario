@@ -1,0 +1,58 @@
+---
+import { analizarInventario } from '../lib/inventarioAnalyzer';
+import articulos from '../data/inventario.json';
+import ArticleCard from './ArticleCard.astro';
+import type { ArticuloInventario } from '../types/inventario';
+
+const catalogo = new Map(articulos.articulos.map(a => [a.id, a]));
+const resultado = analizarInventario(catalogo);
+---
+
+<header class="border-b border-border/50 dark:border-border/20 bg-background/50 dark:bg-border/10">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+    
+    <!-- KPIs principales -->
+    <div class="flex flex-wrap gap-3 text-sm">
+      <div class="flex items-center gap-2">
+        <span class="text-muted-foreground">Total artículos</span>
+        <span class="font-semibold text-foreground">{catalogo.size}</span>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider opacity-60">Disponibles</span>
+        <span class="font-medium text-green-600">{resultado.porEstado.DISPONIBLE}</span>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider opacity-60">Bajo mínimo</span>
+        <span class="font-medium text-yellow-600">{resultado.porEstado.BAJO_MINIMO}</span>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider opacity-60">Sin disponibilidad</span>
+        <span class="font-medium text-red-600">{resultado.porEstado.NO_DISPONIBLE}</span>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider opacity-60">Datos inválidos</span>
+        <span class="font-medium text-red-500">{resultado.porEstado.DATO_INVALIDO}</span>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider opacity-60">Dependencias faltantes</span>
+        <span class="font-medium text-orange-600">{resultado.articulosConDependenciaFaltante.length}</span>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider opacity-60">Ciclos detectados</span>
+        <span class="font-medium text-purple-600">{resultado.articulosConCiclo.length}</span>
+      </div>
+    </div>
+    
+    <!-- Impacto en cascada -->
+    <div class="flex items-center gap-2 bg-white/20 dark:bg-black/20 rounded-lg px-3 py-1.5 text-xs">
+      <span class="opacity-60">Impacto cascada</span>
+      <span class="font-medium text-slate-400">{resultado.impactoCascada.size} afectados</span>
+    </div>
+  </div>
+</header>

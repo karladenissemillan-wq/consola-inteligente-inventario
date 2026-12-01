@@ -1,0 +1,55 @@
+---
+import { analizarInventario } from '../lib/inventarioAnalyzer';
+import articulos from '../data/inventario.json';
+import type { ArticuloInventario } from '../types/inventario';
+
+const articuloId = Astro.params.id;
+const catalogo = new Map(articulos.articulos.map(a => [a.id, a]));
+const articulo = catalogo.get(articuloId);
+const resultado = analizarInventario(catalogo);
+
+// Generar contenido HTML condicional usando JavaScript del frontmatter
+const hasArticulo = !!articulo;
+const depId = articulo?.dependencia_de_id || '';
+const compHtml = articulo?.componentes && articulo?.componentes.length > 0
+  ? articulo?.componentes?.map((c) => `<div class="px-2 py-1 rounded text-xs ${['bg-green-600/10','bg-red-600/10','bg-yellow-600/10'][['DISPONIBLE','NO_DISPONIBLE','BAJO_MINIMO'].indexOf(resultado?.porEstado.DISPONIBLE || '') || 0]}"><span class="font-medium text-capitalize">${c.id}</span>: ${c.cantidad} und</div>`).join('')
+  : '';
+const compatHtml = articulo?.compatibles_con && articulo?.compatibles_con.length > 0
+  ? articulo?.compatibles_con?.map((c) => `<span class="px-2 py-0.5 rounded text-xs text-primary hover:text-primary/90">${c}</span>`).join('')
+  : '';
+const warningHtml = articulo?.requiere_auditoria ? `<div class="mt-4 p-3 rounded bg-yellow-600/10 border-yellow-600/20"><p class="text-sm font-medium text-warning">Advertencias:</p><ul class="list-disc list-inside text-warning text-sm"><li>${articulo?.motivo_auditoria || 'Sin motivo especificado'}</li></ul></div>` : '';
+const depHtml = articulo?.dependencia_de_id ? `<div><h3 class="text-sm font-medium mb-2">Dependencia</h3><p class="text-muted-foreground">Depende de: <span class="font-medium text-primary">${depId}</span></p></div>` : '';
+// Modal visible solo si hay artículo
+const modalStyle = hasArticulo ? '' : 'style="display:none;"';
+---
+
+<div id="articulo-modal" {{modalStyle}}>
+  <div class="fixed inset-0 z-50 max-w-5xl w-full mx-auto my-8">
+    <div class="bg-white dark:bg-border rounded-2xl p-6 md:p-8 shadow-2xl border-border/50">
+      <div class="grid md:grid-cols-2 gap-6 items-start">
+        <div>
+          <h2 class="text-2xl font-bold mb-3">{articulo?.nombre}</h2>
+          <p class="text-muted-foreground mb-4">{articulo?.descripcion || 'Sin descripción'}</p>
+          <div class="grid grid-cols-2 gap-3 text-sm mb-4">
+            <div><span class="font-medium">ID:</span> {articulo?.id}</div>
+            <div><span class="font-medium">Tipo:</span> {articulo?.tipo}</div>
+          </div>
+          <div class="mt-3 p-3 rounded">
+            <span class="font-medium text-green-600 bg-green-600/10 text-green-600">Disponibilidad:</span> {articulo?.estado_disponibilidad}
+          </div>
+          <p class="mt-1"><span class="font-medium">Cantidad disponible:</span> {articulo?.cantidad_disponible ?? 'N/D'}</p>
+          <p class="mt-1 opacity-60"><span class="font-medium">Stock mínimo:</span> {articulo?.stock_minimo ?? 'No definido'}</p>
+          <p class="mt-3"><span class="font-medium">Costo unitario:</span> ${articulo?.costo_unitario?.toFixed(2) ?? '0.00'}</p>
+          <p class="mt-1 opacity-60">{articulo?.requiere_auditoria ? '⚠️ Requiere auditoría: ' + (articulo?.motivo_auditoria || '') : ''}</p>
+        </div>
+        <div class="space-y-3">
+          {depHtml}
+          {compHtml}
+          {compatHtml}
+          {warningHtml}
+        </div>
+      </div>
+      <button class="mt-4 w-full py-2 rounded-lg text-sm font-medium text-primary bg-primary/10 hover:bg-primary/20" aria="Close detail panel">Cerrar</button>
+    </div>
+  </div>
+</div>

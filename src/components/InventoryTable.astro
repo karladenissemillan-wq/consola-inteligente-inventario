@@ -1,0 +1,111 @@
+---
+import { analizarInventario } from '../lib/inventarioAnalyzer';
+import articulos from '../data/inventario.json';
+import type { ArticuloInventario } from '../types/inventario';
+
+const catalogo = new Map(articulos.articulos.map(a => [a.id, a]));
+const resultado = analizarInventario(catalogo);
+
+// Artículos a mostrar (filtrados por DATO_INVALIDO)
+const articulosMostrar = resultado.porEstado.DATO_INVALIDO > 0 ? [] : Array.from(catalogo.values() || []);
+
+const filtrosDefaults = {
+  buscar: '',
+  estado: 'todos' as const,
+  ordenarPor: 'nombre' as keyof ArticuloInventario,
+  direccion: 'asc' as 'asc' | 'desc'
+};
+
+// Filtros actuales (desde props o estado padre), con valores por defecto
+const filtros = { ...filtrosDefaults, ...(Astro.props.filtros || {}) };
+
+// Aplicar filtros y ordenamiento (mimético de lo que haría el padre)
+let itemsFiltrados = [...articulosMostrar];
+
+if (filtros.buscar) {
+  const termino = filtros.buscar.toLowerCase();
+  itemsFiltrados = itemsFiltrados.filter(a => 
+    a.nombre.toLowerCase().includes(termino) || 
+    a.id.toLowerCase().includes(termino)
+  );
+}
+
+if (filtros.estado !== 'todos') {
+  itemsFiltrados = itemsFiltrados.filter(a => {
+    const { estado } = clasificarEstadoDisponibilidad(a);
+    return estado === filtros.estado;
+  });
+}
+
+ // Ordenar
+if (filtros.ordenarPor) {
+  itemsFiltrados.sort((a, b) => {
+    const va = a[filtros.ordenarPor];
+    const vb = b[filtros.ordenarPor];
+    if (typeof va === 'number') return filtros.direccion === 'asc' ? va - vb : vb - va;
+    return filtros.direccion === 'asc' 
+      ? String(va).localeCompare(String(vb)) 
+      : String(vb).localeCompare(String(va));
+  });
+}
+---
+<div class="overflow-x-auto">
+  <table class="w-full min-w-tablefw text-sm">
+    <thead>
+      <tr class="border-b border-border/50 dark:border-border/20 bg-background/50 dark:bg-border/10">
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">ID</th>
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">Nombre</th>
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">Categoría</th>
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">Disponibilidad</th>
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">Cantidad</th>
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">Costo Unitario</th>
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">Estado</th>
+        <th class="p-3 text-left text-xs font-medium text-muted-foreground">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {articulosMostrar.length === 0 && itemsFiltrados.length === 0 ? (
+        <tr>
+          <td class="p-6 text-center text-muted-foreground" colSpan="8">
+            No hay artículos que coincidan con los filtros aplicados
+          </td>
+        </tr>
+      ) : itemsFiltrados.map((art) => (
+        <tr key={art.id} class="border-b border-border/50 dark:border-border/20 hover:bg-border/10 dark:hover:bg-border/10/50">
+          <td class="p-3 font-medium">{art.id}</td>
+          <td class="p-3 line-clamp-1">
+            <a href={`/articulo/${art.id}`} class="underline hover:text-primary">{art.nombre}</a>
+          </td>
+          <td class="p-3 text-capitalize text-sm opacity-60">{art.tipo}</td>
+          <td class="p-3">
+            <span class="px-2 py-0.5 rounded text-xs font-medium {[
+              resultado.porEstado.DISPONIBLE > 0 && 'text-green-600 bg-green-600/10',
+              resultado.porEstado.BAJO_MINIMO > 0 && 'text-yellow-600 bg-yellow-600/10',
+              resultado.porEstado.NO_DISPONIBLE > 0 && 'text-red-600 bg-red-600/10',
+              resultado.porEstado.DATO_INVALIDO > 0 && 'text-red-500 bg-red-500/10'
+            ].filter(Boolean).join(' ')}">{art.estado_disponibilidad}</span>
+          </td>
+          <td class="p-3">{art.cantidad_disponible ?? 'N/D'}</td>
+          <td class="p-3">${art.costo_unitario.toFixed(2)}</td>
+          <td class="p-3">
+            {art.requiere_auditoria ? (
+              <span class="text-xs font-medium text-warning bg-warning/10 rounded px-2 py-0.5">
+                {art.motivo_auditoria}
+              </span>
+            ) : (
+              <span class="text-muted-foreground">—</span>
+            )}
+          </td>
+          <td class="p-3 text-right">
+            <button 
+              class="underline text-primary hover:text-primary/90"
+              aria-label="Ver detalles de {art.nombre}"
+            >
+              Ver
+            </button>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,85 @@
+---
+import { analizarInventario } from '../lib/inventarioAnalyzer';
+import articulos from '../data/inventario.json';
+import type { ArticuloInventario } from '../types/inventario';
+
+const catalogo = new Map(articulos.articulos.map(a => [a.id, a]));
+const resultado = analizarInventario(catalogo);
+
+// Artículos a mostrar
+const articulosMostrar = resultado.porEstado.DATO_INVALIDO > 0 ? [] : Array.from(catalogo.values());
+
+// Filtros desde props
+const [filtros] = Astro.props.filtros || {
+  buscar: '',
+  estado: 'todos' as const,
+  ordenarPor: 'nombre' as keyof ArticuloInventario,
+  direccion: 'asc' as 'asc' | 'desc'
+};
+
+// Aplicar filtros
+let itemsFiltrados = [...articulosMostrar];
+
+if (filtros.buscar) {
+  const termino = filtros.buscar.toLowerCase();
+  itemsFiltrados = itemsFiltrados.filter(a => 
+    a.nombre.toLowerCase().includes(termino) || a.id.toLowerCase().includes(termino)
+  );
+}
+
+if (filtros.estado !== 'todos') {
+  itemsFiltrados = itemsFiltrados.filter(a => {
+    const { estado } = clasificarEstadoDisponibilidad(a);
+    return estado === filtros.estado;
+  });
+}
+
+if (filtros.ordenarPor) {
+  itemsFiltrados.sort((a, b) => {
+    const va = a[filtros.ordenarPor];
+    const vb = b[filtros.ordenarPor];
+    if (typeof va === 'number') return filtros.direccion === 'asc' ? va - vb : vb - va;
+    return filtros.direccion === 'asc' 
+      ? String(va).localeCompare(String(vb)) 
+      : String(vb).localeCompare(String(va));
+  });
+}
+---
+<div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+  {articulosMostrar.length === 0 && itemsFiltrados.length === 0 ? (
+    <div class="col-span-full text-center py-8 text-muted-foreground">
+      No hay artículos que coincidan con los filtros aplicados
+    </div>
+  ) : itemsFiltrados.map((art) => (
+    <article 
+      key={art.id} 
+      class="group border border-border/50 dark:border-border/20 rounded-lg bg-background/50 dark:bg-border/10 overflow-hidden hover:shadow-lg transition-all duration-200"
+    >
+      <div class="p-4">
+        <h3 class="text-sm font-medium line-clamp-2">{art.nombre}</h3>
+        <p class="text-xs opacity-60 line-clamp-1">{art.id} • {art.tipo}</p>
+        
+        <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <span class="opacity-60">Stock:</span> {art.cantidad_disponible ?? 'N/D'}
+          </div>
+          <div>
+            <span class="opacity-60">Mínimo:</span> {art.stock_minimo ?? '—'}
+          </div>
+        </div>
+        
+        <p class="mt-2 text-right">
+          <span class="font-medium">${art.costo_unitario.toFixed(2)}</span>
+          {art.requiere_auditoria && <span class="text-warning text-xs ml-1">⚠️</span>}
+        </p>
+      </div>
+      
+      <div class="p-4 border-t border-border/10 dark:border-border/10/20">
+        <div class="flex justify-between items-start">
+          <small class="text-xs opacity-60">Componentes: {art.componentes?.length || 0}</small>
+          <button class="text-primary text-sm underline hover:text-primary/90">Ver</button>
+        </div>
+      </div>
+    </article>
+  ))}
+</div>

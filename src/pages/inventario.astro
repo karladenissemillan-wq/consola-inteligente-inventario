@@ -1,0 +1,60 @@
+---
+import Layout from '../layouts/Layout.astro';
+import KPIs from '../components/KPIs.astro';
+import SearchControls from '../components/SearchControls.astro';
+import InventoryTable from '../components/InventoryTable.astro';
+import InventoryCards from '../components/InventoryCards.astro';
+import { analizarInventario } from '../lib/inventarioAnalyzer';
+import articulos from '../data/inventario.json';
+
+const catalogo = new Map(articulos.articulos.map(a => [a.id, a]));
+const resultado = analizarInventario(catalogo);
+
+// Estado simple de la vista
+const vista = 'tabla';
+
+// Filtros del SearchControls
+const filtros = {
+  buscar: '',
+  estado: 'todos' as const,
+  ordenarPor: 'nombre' as keyof ArticuloInventario,
+  direccion: 'asc' as 'asc' | 'desc'
+};
+---
+<Layout title="Consola de Inventario">
+  <section class="min-h-screen">
+    <!-- KPIs -->
+    <KPIs 
+      resultado={resultado} 
+      catalogo={catalogo} 
+    />
+    
+    <!-- Controles de búsqueda y filtros -->
+    <SearchControls 
+      catalogo={catalogo} 
+      resultado={resultado} 
+      onSearch={(t) => {}} 
+      onEstadoFilter={(e) => {}} 
+      onOrdenar={(c) => {}} 
+      ordenActual={filtros.ordenarPor} 
+      direccionActual={filtros.direccion} 
+    />
+    
+    <!-- Contenido principal -->
+    <main class="mt-4 max-w-7xl mx-auto px-6">
+      {vista === 'tabla' ? (
+        <InventoryTable 
+          catalogo={catalogo} 
+          resultado={resultado} 
+          filtros={filtros} 
+        />
+      ) : (
+        <InventoryCards 
+          catalogo={catalogo} 
+          resultado={resultado} 
+          filtros={filtros} 
+        />
+      )}
+    </main>
+  </section>
+</Layout>
